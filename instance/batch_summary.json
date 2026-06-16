@@ -1,0 +1,81 @@
+{
+  "engine": "local",
+  "generated_at": "2026-06-14T18:47:11.261651+00:00",
+  "users": [
+    {
+      "user": "shourya@fakemail.com",
+      "locations": 0,
+      "trips": 0,
+      "distance_km": 0.0,
+      "primary_mode": "Stationary",
+      "dbscan_places": 0,
+      "anomalies": 0,
+      "mobility_features": {
+        "total_distance_km": 0,
+        "avg_trip_duration_min": 0.0,
+        "avg_daily_distance_km": 0.0,
+        "active_days": 0,
+        "unique_places": 0,
+        "location_points": 0,
+        "top_hour": null,
+        "top_weekday": null,
+        "dominant_mode": "Stationary",
+        "mode_consistency": 0,
+        "routine_index": 0.0,
+        "exploration_index": 0.0,
+        "spatial_range_km": 0.0
+      },
+      "markov_states": 0
+    },
+    {
+      "user": "test@example.com",
+      "locations": 0,
+      "trips": 0,
+      "distance_km": 0.0,
+      "primary_mode": "Stationary",
+      "dbscan_places": 0,
+      "anomalies": 0,
+      "mobility_features": {
+        "total_distance_km": 0,
+        "avg_trip_duration_min": 0.0,
+        "avg_daily_distance_km": 0.0,
+        "active_days": 0,
+        "unique_places": 0,
+        "location_points": 0,
+        "top_hour": null,
+        "top_weekday": null,
+        "dominant_mode": "Stationary",
+        "mode_consistency": 0,
+        "routine_index": 0.0,
+        "exploration_index": 0.0,
+        "spatial_range_km": 0.0
+      },
+      "markov_states": 0
+    },
+    {
+      "user": "tester@test.com",
+      "locations": 17,
+      "trips": 1,
+      "distance_km": 0.04,
+      "primary_mode": "Stationary",
+      "dbscan_places": 1,
+      "anomalies": 0,
+      "mobility_features": {
+        "total_distance_km": 0.03,
+        "avg_trip_duration_min": 1.9,
+        "avg_daily_distance_km": 0.04,
+        "active_days": 1,
+        "unique_places": 0,
+        "location_points": 17,
+        "top_hour": 18,
+        "top_weekday": 6,
+        "dominant_mode": "Stationary",
+        "mode_consistency": 1.0,
+        "routine_index": 1,
+        "exploration_index": 0.0,
+        "spatial_range_km": 0.01
+      },
+      "markov_states": 0
+    }
+  ]
+}

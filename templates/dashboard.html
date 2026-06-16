@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JourneyIQ AI - Personal Mobility Intelligence Platform</title>
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#06b6d4">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="JourneyIQ">
+    
+    <!-- Suppress Tailwind CDN Warning -->
+    <script>
+        (function() {
+            const originalWarn = console.warn;
+            console.warn = function(...args) {
+                if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) {
+                    return;
+                }
+                originalWarn.apply(console, args);
+            };
+        })();
+    </script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#020617',
+                        glassBg: 'rgba(15, 23, 42, 0.65)',
+                        glassBorder: 'rgba(148, 163, 184, 0.12)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Chart.js & Leaflet -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <!-- Inter Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        
+        /* Glassmorphism Styles */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .light .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Ambient Glow Backdrops */
+        .ambient-glow {
+            position: absolute;
+            width: 350px;
+            height: 350px;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Custom Map Container Styling */
+        #map, #tracking-map {
+            height: 520px;
+            width: 100%;
+            border-radius: 20px;
+            z-index: 10;
+        }
+
+        .dark .leaflet-container {
+            background: #020617;
+            filter: saturate(0.9) contrast(1.1) invert(0.9) hue-rotate(180deg);
+        }
+
+        .leaflet-control-zoom a, .leaflet-control-attribution {
+            background: rgba(15, 23, 42, 0.8) !important;
+            color: #cbd5e1 !important;
+            border-color: rgba(148, 163, 184, 0.15) !important;
+        }
+
+        /* Pulse Animations */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(34, 211, 238, 0.4); }
+            50% { box-shadow: 0 0 25px rgba(34, 211, 238, 0.8); }
+        }
+
+        .pulse-active {
+            animation: pulse-glow 2s infinite;
+        }
+
+        /* Smooth tab transition */
+        .tab-content {
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-[#020617] text-slate-100 min-h-screen relative overflow-x-hidden dark:bg-[#020617] dark:text-slate-100 light:bg-slate-50 light:text-slate-900">
+
+    <!-- Fullscreen Loading Overlay Shield -->
+    <div id="auth-loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-xl transition-all duration-300">
+        <div class="relative flex items-center justify-center">
+            <!-- Outer spinning rings -->
+            <div class="h-20 w-20 animate-spin rounded-full border-4 border-slate-900 border-t-cyan-400"></div>
+            <div class="absolute h-12 w-12 animate-ping rounded-full bg-cyan-400/20"></div>
+        </div>
+        <h3 class="mt-6 text-lg font-black text-white tracking-wider">JourneyIQ <span class="text-cyan-400">AI</span></h3>
+        <p class="mt-2 text-[10px] font-black uppercase tracking-widest text-slate-500 animate-pulse">Initializing Geospatial DNA Context...</p>
+    </div>
+
+    <!-- Ambient Glow Backgrounds -->
+    <div class="ambient-glow bg-emerald-500 top-[-100px] left-[-100px]"></div>
+    <div class="ambient-glow bg-cyan-500 top-[30%] right-[-100px]"></div>
+    <div class="ambient-glow bg-purple-500 bottom-[-100px] left-[20%]"></div>
+
+    <div class="flex min-h-screen relative z-10">
+
+        <!-- ==================== SIDEBAR ==================== -->
+        <aside class="w-72 bg-slate-950/80 backdrop-blur-xl border-r border-slate-800/60 p-6 flex flex-col justify-between fixed h-full z-30 transition-transform duration-300 transform -translate-x-full md:translate-x-0" id="sidebar">
+            <div class="space-y-8">
+                <!-- App Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="h-10 w-10 rounded-2xl bg-gradient-to-tr from-emerald-400 via-cyan-400 to-purple-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                        <span class="font-black text-black text-xl">J</span>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-1">
+                            JourneyIQ <span class="bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent text-sm font-black">AI</span>
+                        </h1>
+                        <p class="text-xs text-slate-400">Mobility Intelligence</p>
+                    </div>
+                    <button class="md:hidden ml-auto text-slate-400 hover:text-white" onclick="toggleSidebar()">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Navigation List -->
+                <nav class="space-y-1">
+                    <a href="#dashboard" onclick="switchTab('dashboard')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-cyan-400 bg-slate-900/60 border-l-4 border-cyan-400">
+                        <span>🏠</span> Dashboard
+                    </a>
+                    <a href="#tracking" onclick="switchTab('tracking')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>📍</span> Live Tracking
+                    </a>
+                    <a href="#analytics" onclick="switchTab('analytics')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>📈</span> Analytics
+                    </a>
+                    <a href="#timeline" onclick="switchTab('timeline')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>📅</span> Timeline
+                    </a>
+                    <a href="#places" onclick="switchTab('places')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>🔥</span> Places
+                    </a>
+                    <a href="#predictions" onclick="switchTab('predictions')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>🤖</span> AI Predictions
+                    </a>
+                    <a href="#achievements" onclick="switchTab('achievements')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>🏆</span> Achievements
+                    </a>
+                    <a href="#diary" onclick="switchTab('diary')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>📓</span> Travel Diary
+                    </a>
+                    <a href="#profile" onclick="switchTab('profile')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>👤</span> Profile
+                    </a>
+                    <a href="#settings" onclick="switchTab('settings')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>⚙️</span> Settings
+                    </a>
+                    <a href="#about" onclick="switchTab('about')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-900/30">
+                        <span>ℹ️</span> About
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Profile Info Footer -->
+            <div class="pt-6 border-t border-slate-800/80">
+                <div class="flex items-center gap-3 mb-4">
+                    <img id="sidebarAvatar" src="{{ current_user.photo_url or 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80' }}" class="h-10 w-10 rounded-full border border-cyan-400/40 object-cover" alt="User profile image">
+                    <div class="overflow-hidden">
+                        <p class="text-sm font-bold text-white truncate" id="sidebarName">{{ current_user.name or 'Explorer' }}</p>
+                        <p class="text-xs text-slate-500 truncate">{{ current_user.email }}</p>
+                    </div>
+                </div>
+                <a href="javascript:void(0)" onclick="logoutUser()" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-center justify-center transition">
+                    🚪 Logout
+                </a>
+            </div>
+        </aside>
+
+        <!-- Sidebar Backdrop for mobile -->
+        <div class="fixed inset-0 bg-black/60 hidden z-20" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+        <!-- ==================== MAIN CONTENT ==================== -->
+        <div class="flex-1 md:ml-72 min-h-screen flex flex-col">
+            
+            <!-- Header -->
+            <header class="h-16 border-b border-slate-800/60 p-6 flex items-center justify-between glass-panel sticky top-0 z-20">
+                <div class="flex items-center gap-3">
+                    <button class="md:hidden text-slate-300 hover:text-white text-2xl" onclick="toggleSidebar()">
+                        ☰
+                    </button>
+                    <h2 class="text-lg font-black text-white" id="currentTabTitle">Dashboard</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <!-- Date context -->
+                    <span class="hidden sm:inline text-xs font-semibold text-slate-400 border border-slate-800 bg-slate-900/80 px-3 py-1.5 rounded-full">
+                        📅 June 16, 2026
+                    </span>
+                    <!-- Quick Tracking Toggle -->
+                    <button onclick="toggleQuickTracking()" id="quickTrackBtn" class="flex items-center gap-1.5 text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-3.5 py-1.5 rounded-full transition shadow-md">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-100 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-900"></span>
+                        </span>
+                        Track Status
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Panel Sections -->
+            <main class="flex-1 p-6 lg:p-8 space-y-6">
+
+                <!-- Flash Notifications -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="space-y-2" id="flashMessages">
+                            {% for category, message in messages %}
+                                <div class="rounded-xl border px-4 py-3 text-sm shadow-lg flex items-center justify-between {{ 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200' if category == 'success' else 'border-red-400/30 bg-red-500/10 text-red-200' }}">
+                                    <span>{{ message }}</span>
+                                    <button onclick="this.parentElement.remove()" class="text-xs opacity-60 hover:opacity-100">✕</button>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                <!-- ==================== TAB: DASHBOARD ==================== -->
+                <div id="section-dashboard" class="tab-content space-y-6">
+                    
+                    <!-- Dashboard Cards Grid -->
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-cyan-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Location</p>
+                            <p id="dashLoc" class="mt-3 text-lg font-black text-white truncate">Waiting...</p>
+                            <p class="mt-1.5 text-xs text-cyan-400">Live GPS tracking</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-emerald-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Distance Today</p>
+                            <p id="dashDist" class="mt-3 text-3xl font-black text-white">0.0 km</p>
+                            <p class="mt-1.5 text-xs text-emerald-400">Target: 10 km</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-purple-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Travel Time</p>
+                            <p class="mt-3 text-3xl font-black text-white">{{ transit_time or '0h 0m' }}</p>
+                            <p class="mt-1.5 text-xs text-purple-400">Commute logged</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-cyan-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Places Visited</p>
+                            <p class="mt-3 text-3xl font-black text-white">{{ analytics.place_count or '0' }}</p>
+                            <p class="mt-1.5 text-xs text-cyan-400">Discovered clusters</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-purple-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Activity</p>
+                            <p id="dashActivity" class="mt-3 text-2xl font-black text-white truncate">Stationary</p>
+                            <p class="mt-1.5 text-xs text-purple-400">Sensor inference</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-yellow-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Battery Status</p>
+                            <p id="dashBattery" class="mt-3 text-3xl font-black text-white">100%</p>
+                            <p class="mt-1.5 text-xs text-yellow-400">Saver: Balanced</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl transition hover:-translate-y-1 hover:border-sky-400/40">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Weather</p>
+                            <p id="dashWeather" class="mt-3 text-xl font-black text-white truncate">Loading...</p>
+                            <p class="mt-1.5 text-xs text-sky-400">Open-Meteo live</p>
+                        </div>
+                    </div>
+
+                    <!-- Layout: Left Columns, Right Widget -->
+                    <div class="grid gap-6 lg:grid-cols-3">
+                        <div class="lg:col-span-2 space-y-6">
+                            
+                            <!-- Live Map Preview Widget -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="font-bold text-white text-lg">Live Map Command Center</h3>
+                                        <p class="text-xs text-slate-400">Visualize your path polyline history and heatmap clusters</p>
+                                    </div>
+                                    <button onclick="switchTab('tracking')" class="px-4 py-2 bg-slate-900/60 border border-slate-700 hover:border-cyan-400 text-xs font-bold text-slate-200 rounded-xl transition">
+                                        Open Tracking
+                                    </button>
+                                </div>
+                                <div id="map" class="overflow-hidden border border-slate-800/80"></div>
+                            </div>
+
+                            <!-- Weekly Stats -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg">Weekly Mobility DNA Details</h3>
+                                <div class="grid gap-3 sm:grid-cols-3">
+                                    <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4">
+                                        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Routine Share</p>
+                                        <p class="mt-1 text-2xl font-black text-cyan-400">{{ dna.routine or 0 }}%</p>
+                                    </div>
+                                    <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4">
+                                        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Exploration Share</p>
+                                        <p class="mt-1 text-2xl font-black text-purple-400">{{ dna.explorer or 0 }}%</p>
+                                    </div>
+                                    <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4">
+                                        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Mode Consistency</p>
+                                        <p class="mt-1 text-2xl font-black text-emerald-400">{{ dna.consistency or 0 }}%</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sidebar widgets column -->
+                        <div class="space-y-6">
+                            
+                            <!-- AI Insights panel -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-bold text-white text-lg">🧠 AI Mobility Insights</h3>
+                                    <span class="h-2 w-2 rounded-full bg-emerald-400 pulse-active"></span>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="p-3 bg-cyan-900/10 border border-cyan-400/20 rounded-xl text-xs leading-5 text-cyan-200">
+                                        Leave 10 minutes earlier tomorrow to avoid peak congestion detected at 8:20 AM.
+                                    </div>
+                                    <div class="p-3 bg-purple-900/10 border border-purple-400/20 rounded-xl text-xs leading-5 text-purple-200">
+                                        You travel approximately {{ analytics.avg_daily_distance or 0 }} km per day. Driving is your dominant mode.
+                                    </div>
+                                    <div class="p-3 bg-emerald-900/10 border border-emerald-400/20 rounded-xl text-xs leading-5 text-emerald-200">
+                                        Most Visited Destination is: <strong class="text-white">{{ dna.most_visited or 'Home' }}</strong>.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Heatmap/DBSCAN discovered -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg">🔥 Popular Visited Spot</h3>
+                                <div class="bg-slate-950/40 border border-slate-800/80 p-4 rounded-2xl">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <h4 class="font-bold text-white">{{ dna.most_visited or 'Unknown Place' }}</h4>
+                                        <span class="px-2 py-1 text-[10px] font-black uppercase bg-purple-500/20 text-purple-300 rounded border border-purple-500/30">Favorite</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mb-2">Favorite GPS destination identified by DBSCAN clustering algorithm.</p>
+                                    <div class="flex justify-between text-xs font-semibold text-slate-300">
+                                        <span>Total Visits: {{ analytics.trip_count or 0 }} times</span>
+                                        <span>Commute time: {{ transit_time or '0h 0m' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Google Takeout Import -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg">📁 Import Google Takeout</h3>
+                                <p class="text-xs text-slate-400">Ingest your historical location history JSON file.</p>
+                                <form id="takeoutForm" action="/upload_google_data" method="POST" enctype="multipart/file-data">
+                                    <label class="block cursor-pointer border-2 border-dashed border-slate-700/80 hover:border-cyan-400 bg-slate-950/40 hover:bg-slate-900/40 p-6 rounded-2xl text-center transition">
+                                        <span class="text-xs text-slate-300 block font-bold mb-1">Select JSON File</span>
+                                        <span class="text-[10px] text-slate-500">Supports LocationHistory.json</span>
+                                        <input type="file" id="takeoutFileInput" name="google_file" accept=".json" class="hidden" required onchange="handleTakeoutUpload(this)">
+                                    </label>
+                                    <div id="takeoutProgress" class="hidden mt-2 p-3 bg-cyan-950/20 border border-cyan-500/20 rounded-xl text-xs text-cyan-200">
+                                        Uploading and parsing location history points. Please wait...
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: LIVE TRACKING ==================== -->
+                <div id="section-tracking" class="tab-content hidden space-y-6">
+                    <div class="grid gap-6 lg:grid-cols-3">
+                        
+                        <!-- Map section -->
+                        <div class="lg:col-span-2 space-y-4">
+                            <div class="glass-panel p-4 rounded-3xl">
+                                <div id="tracking-map" class="border border-slate-800/80"></div>
+                            </div>
+                            
+                            <!-- Journey replay slider -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="font-bold text-white">🚗 Journey Path Replay</h3>
+                                        <p class="text-xs text-slate-400">Slide to replay historical waypoints on the map</p>
+                                    </div>
+                                    <span id="replayIndexDisplay" class="text-xs font-black text-cyan-400">Waypoint: 0/0</span>
+                                </div>
+                                <input type="range" id="replaySlider" min="0" max="100" value="0" class="w-full h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-cyan-400 focus:outline-none" disabled oninput="handleReplaySlider(this.value)">
+                                <div class="flex justify-between text-xs text-slate-500 font-semibold">
+                                    <span>Start Segment</span>
+                                    <span>End Point</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sidebar control center -->
+                        <div class="space-y-6">
+                            <div class="glass-panel p-6 rounded-3xl space-y-6">
+                                <h3 class="font-bold text-white text-lg border-b border-slate-800 pb-3">GPS Tracking Center</h3>
+                                
+                                <!-- Mode indicators -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800">
+                                        <p class="text-[10px] text-slate-500 font-bold uppercase">GPS Signal</p>
+                                        <p id="trackStatusText" class="text-xs font-black text-yellow-400">Inactive</p>
+                                    </div>
+                                    <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800">
+                                        <p class="text-[10px] text-slate-500 font-bold uppercase">Cached Coords</p>
+                                        <p id="trackCacheText" class="text-xs font-black text-slate-300">0 Points</p>
+                                    </div>
+                                </div>
+
+                                <!-- Current movement status -->
+                                <div class="bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-2">
+                                    <div class="flex justify-between text-xs text-slate-400">
+                                        <span>Current Speed:</span>
+                                        <strong id="trackSpeedText" class="text-white">0.0 km/h</strong>
+                                    </div>
+                                    <div class="flex justify-between text-xs text-slate-400">
+                                        <span>Inferred Mode:</span>
+                                        <strong id="trackModeText" class="text-white">Stationary</strong>
+                                    </div>
+                                </div>
+
+                                <!-- Action Buttons -->
+                                <div class="space-y-3">
+                                    <button onclick="startTracking()" id="trackActionBtn" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold rounded-xl transition hover:shadow-lg hover:shadow-cyan-500/20 active:scale-95">
+                                        🟢 Start Tracking Watcher
+                                    </button>
+                                    <button onclick="forceSyncOffline()" id="syncOfflineBtn" class="w-full py-3 bg-slate-900 border border-slate-800 hover:border-cyan-400 text-slate-200 text-sm font-semibold rounded-xl transition disabled:opacity-50" disabled>
+                                        🔄 Sync Offline Cache
+                                    </button>
+                                </div>
+
+                                <!-- Geofencing Activity Logs -->
+                                <div class="space-y-3 pt-3 border-t border-slate-800">
+                                    <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Geofence Activity Alert</h4>
+                                    <div id="geofenceLogs" class="space-y-2 max-h-40 overflow-y-auto pr-1 text-[11px] text-slate-400">
+                                        <div class="p-2.5 bg-slate-950/30 rounded border border-slate-900 leading-relaxed">
+                                            No geofence trigger events logged yet. Geofence radius is active within 150m of Saved Places.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: ANALYTICS ==================== -->
+                <div id="section-analytics" class="tab-content hidden space-y-6">
+                    
+                    <div class="grid gap-4 md:grid-cols-3">
+                        <div class="glass-panel p-5 rounded-2xl text-center">
+                            <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Carbon Emission Savings</h4>
+                            <p id="carbonSavings" class="mt-3 text-3xl font-black text-emerald-400">0.0 kg CO₂</p>
+                            <p class="text-xs text-slate-500 mt-1">Saved via Walking & Bicycle mode</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl text-center">
+                            <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Commute Time</h4>
+                            <p class="mt-3 text-3xl font-black text-purple-400">{{ transit_time or '0h 0m' }}</p>
+                            <p class="text-xs text-slate-500 mt-1">Transit time of detected trips</p>
+                        </div>
+                        <div class="glass-panel p-5 rounded-2xl text-center">
+                            <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Time Spent Commuting</h4>
+                            <p class="mt-3 text-3xl font-black text-cyan-400">{{ analytics.avg_daily_distance or 0 }} km</p>
+                            <p class="text-xs text-slate-500 mt-1">Average daily travel distance</p>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid -->
+                    <div class="grid gap-6 md:grid-cols-2">
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-white text-base">Distance Traveled Details</h3>
+                                <select onchange="changeAnalyticsRange(this.value)" class="bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-200 rounded-xl px-2.5 py-1 focus:border-cyan-400 focus:outline-none">
+                                    <option value="7days">Daily (7 Days)</option>
+                                    <option value="14days">Daily (14 Days)</option>
+                                    <option value="12weeks">Weekly (12 Weeks)</option>
+                                    <option value="12months">Monthly (12 Months)</option>
+                                </select>
+                            </div>
+                            <div class="w-full overflow-x-auto" style="height: 320px;">
+                                <div id="distanceChartWrapper" style="height: 100%; min-width: 100%;">
+                                    <canvas id="distanceChart2"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <h3 class="font-bold text-white mb-4">Transportation Mode Distribution</h3>
+                            <div style="height: 320px; position: relative;">
+                                <canvas id="modeChart2"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <h3 class="font-bold text-white mb-4">Hourly Activity Frequency</h3>
+                            <div id="hourlyChartWrapper" style="height: 320px; position: relative;">
+                                <canvas id="hourlyChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <h3 class="font-bold text-white mb-4">Carbon Footprint Breakdown</h3>
+                            <div style="height: 320px; position: relative;">
+                                <canvas id="carbonChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <h3 class="font-bold text-white mb-4">Time Spent at Places (Hours)</h3>
+                            <div class="w-full overflow-y-auto" style="height: 320px;">
+                                <div id="placesTimeChartWrapper" style="width: 100%; height: 100%;">
+                                    <canvas id="placesTimeChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-5 rounded-3xl">
+                            <h3 class="font-bold text-white mb-4">Distance by Month</h3>
+                            <div style="height: 320px; position: relative;">
+                                <canvas id="monthDistanceChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: TIMELINE ==================== -->
+                <div id="section-timeline" class="tab-content hidden space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl space-y-6">
+                        
+                        <!-- Filters and Search -->
+                        <div class="flex flex-col sm:flex-row gap-4 justify-between items-center bg-slate-950/40 p-4 rounded-2xl border border-slate-800/80">
+                            <!-- Search query -->
+                            <div class="relative w-full sm:w-80">
+                                <input type="text" id="timelineSearch" placeholder="Search: 'college', 'last Sunday'..." class="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 text-sm text-slate-100 rounded-xl px-4 py-2.5 outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400" onkeyup="if(event.key === 'Enter') filterTimeline()">
+                                <button onclick="filterTimeline()" class="absolute right-3 top-3.5 text-xs text-slate-500 hover:text-white">🔍</button>
+                            </div>
+                            
+                            <!-- Date filter -->
+                            <div class="flex gap-2 w-full sm:w-auto">
+                                <button onclick="timelineFilterDate('today')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-400 text-slate-950 transition">Today</button>
+                                <button onclick="timelineFilterDate('week')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 transition">This Week</button>
+                                <button onclick="timelineFilterDate('month')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 transition">This Month</button>
+                                <input type="date" id="timelineCustomDate" class="bg-slate-900 border border-slate-800 text-xs text-slate-200 rounded-xl px-3 py-2 focus:border-cyan-400" onchange="timelineFilterDate('custom')">
+                            </div>
+                        </div>
+
+                        <!-- Timeline progression line -->
+                        <div class="relative border-l border-slate-800 pl-8 ml-4 space-y-8" id="timelineContainer">
+                            <!-- Populated dynamically -->
+                            <div class="animate-pulse space-y-4">
+                                <div class="h-10 bg-slate-900 border border-slate-800 rounded-2xl w-3/4"></div>
+                                <div class="h-20 bg-slate-900 border border-slate-800 rounded-2xl w-5/6"></div>
+                                <div class="h-10 bg-slate-900 border border-slate-800 rounded-2xl w-2/3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: PLACES ==================== -->
+                <div id="section-places" class="tab-content hidden space-y-6">
+                    <div class="grid gap-6 lg:grid-cols-3">
+                        
+                        <!-- Places Card shelf -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <h3 class="font-bold text-white text-xl">🏠 Registered Place Cards</h3>
+                            
+                            <div class="grid gap-4 sm:grid-cols-2" id="placeCardsGrid">
+                                <div class="animate-pulse bg-slate-950/40 border border-slate-850 rounded-3xl h-48"></div>
+                                <div class="animate-pulse bg-slate-950/40 border border-slate-850 rounded-3xl h-48"></div>
+                            </div>
+                            
+                            <!-- DBSCAN recommendation panel -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <div class="flex justify-between items-center">
+                                    <div>
+                                        <h3 class="font-bold text-white">🧠 Discovered DBSCAN Stay Clusters</h3>
+                                        <p class="text-xs text-slate-400">AI stay points found in your coordinates. Click save to register.</p>
+                                    </div>
+                                    <button onclick="autoDetectPlaces()" class="px-3.5 py-2 bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-bold rounded-xl hover:bg-purple-500/30 transition">
+                                        Scan Map Clusters
+                                    </button>
+                                </div>
+                                <div class="grid gap-3" id="dbscanClustersContainer">
+                                    {% for cluster in clusters %}
+                                        <div class="bg-slate-900/40 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
+                                            <div>
+                                                <h4 class="font-bold text-slate-200">Stay point cluster ({{ cluster.points }} points)</h4>
+                                                <p class="text-[11px] text-slate-500 mt-1">Coordinate: {{ cluster.latitude }}, {{ cluster.longitude }} | Radius: {{ cluster.radius_m }}m</p>
+                                            </div>
+                                            <button onclick="saveClusteredPlace('{{ cluster.latitude }}', '{{ cluster.longitude }}', '{{ cluster.name }}')" class="px-3.5 py-1.5 bg-cyan-400 text-slate-950 text-xs font-black rounded-lg transition hover:scale-105">
+                                                Save Spot
+                                            </button>
+                                        </div>
+                                    {% else %}
+                                        <p class="text-xs text-slate-500 text-center py-4">No stay clusters found. Sync more coordinates or upload Google Takeout files to auto-detect.</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Add Place Card Form -->
+                        <div class="space-y-6">
+                            <div class="glass-panel p-6 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg border-b border-slate-800 pb-3">Register New Place</h3>
+                                
+                                <form id="placesSaveForm" class="space-y-4">
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Place Name</label>
+                                        <input type="text" name="name" required placeholder="e.g. My College" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div class="space-y-1">
+                                            <label class="text-xs text-slate-400 font-bold">Latitude</label>
+                                            <input type="number" step="any" name="latitude" id="placesLat" required placeholder="e.g. 21.14" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label class="text-xs text-slate-400 font-bold">Longitude</label>
+                                            <input type="number" step="any" name="longitude" id="placesLng" required placeholder="e.g. 79.08" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                        </div>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Place Icon Category</label>
+                                        <select name="icon_type" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-200 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                            <option value="home">🏠 Home</option>
+                                            <option value="college">🏫 College/Work</option>
+                                            <option value="cafe">☕ Cafe/Bistro</option>
+                                            <option value="gym">🏋️ Gym/Sports</option>
+                                            <option value="pin">📍 Other Place</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold rounded-xl transition hover:shadow-lg active:scale-95">
+                                        Save Place
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: AI PREDICTIONS ==================== -->
+                <div id="section-predictions" class="tab-content hidden space-y-6">
+                    <div class="grid gap-6 lg:grid-cols-3">
+                        
+                        <!-- Prediction insights and routes -->
+                        <div class="lg:col-span-2 space-y-6">
+                            
+                            <!-- Prediction Display Card -->
+                            <div class="glass-panel p-6 rounded-3xl bg-gradient-to-tr from-cyan-900/10 via-slate-900/60 to-purple-900/10 relative overflow-hidden border border-cyan-400/20">
+                                <div class="absolute top-0 right-0 h-40 w-40 bg-cyan-400/10 rounded-full blur-3xl"></div>
+                                <h3 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2">Predicted Next Location</h3>
+                                <p class="text-5xl font-black text-white" id="predictLabel">{{ prediction.label or 'Unknown' }}</p>
+                                <div class="mt-4 flex flex-wrap gap-4 items-center text-xs">
+                                    <span class="px-3 py-1.5 bg-emerald-400 text-slate-950 font-bold rounded-full">Confidence: {{ prediction.confidence or 0 }}%</span>
+                                    <span class="text-slate-400">Model algorithm: {{ prediction.model or 'Markov chain' }}</span>
+                                    <span class="text-slate-400">Avg Departure: 8:15 AM</span>
+                                </div>
+                                <p class="mt-4 text-xs leading-5 text-slate-400">{{ prediction.reason or 'Start tracking to build prediction routine chain.' }}</p>
+                            </div>
+
+                            <!-- Route Recommendation -->
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg">🗺️ Smart Route Recommendation Overlay</h3>
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    <div class="p-4 bg-slate-950/40 border border-slate-800 rounded-2xl flex flex-col justify-between hover:border-cyan-400/40 transition">
+                                        <div>
+                                            <div class="flex justify-between items-center mb-2">
+                                                <h4 class="font-bold text-white text-sm">💨 Fastest Route</h4>
+                                                <span class="px-2 py-0.5 text-[10px] bg-cyan-500/20 text-cyan-300 font-bold rounded border border-cyan-500/30">Auto</span>
+                                            </div>
+                                            <p class="text-xs text-slate-400">Via Expressway. Minimizes traffic delays dynamically.</p>
+                                        </div>
+                                        <div class="flex justify-between text-xs font-semibold text-cyan-400 mt-4">
+                                            <span>Est. Time: 25 mins</span>
+                                            <span>12.4 km</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 bg-slate-950/40 border border-slate-800 rounded-2xl flex flex-col justify-between hover:border-yellow-400/40 transition">
+                                        <div>
+                                            <div class="flex justify-between items-center mb-2">
+                                                <h4 class="font-bold text-white text-sm">📐 Shortest Route</h4>
+                                                <span class="px-2 py-0.5 text-[10px] bg-yellow-500/20 text-yellow-300 font-bold rounded border border-yellow-500/30">Direct</span>
+                                            </div>
+                                            <p class="text-xs text-slate-400">Via Downtown. Shorter distance, subject to traffic light delays.</p>
+                                        </div>
+                                        <div class="flex justify-between text-xs font-semibold text-yellow-400 mt-4">
+                                            <span>Est. Time: 32 mins</span>
+                                            <span>8.2 km</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 bg-slate-950/40 border border-slate-800 rounded-2xl flex flex-col justify-between hover:border-emerald-400/40 transition">
+                                        <div>
+                                            <div class="flex justify-between items-center mb-2">
+                                                <h4 class="font-bold text-white text-sm">🍃 Eco Route</h4>
+                                                <span class="px-2 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 font-bold rounded border border-emerald-500/30">Green</span>
+                                            </div>
+                                            <p class="text-xs text-slate-400">Via Parkway. Maintains steady speeds to optimize fuel consumption.</p>
+                                        </div>
+                                        <div class="flex justify-between text-xs font-semibold text-emerald-400 mt-4">
+                                            <span>Est. Time: 27 mins</span>
+                                            <span>10.1 km</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 bg-slate-950/40 border border-slate-800 rounded-2xl flex flex-col justify-between hover:border-purple-400/40 transition">
+                                        <div>
+                                            <div class="flex justify-between items-center mb-2">
+                                                <h4 class="font-bold text-white text-sm">🧘 Least Crowded Route</h4>
+                                                <span class="px-2 py-0.5 text-[10px] bg-purple-500/20 text-purple-300 font-bold rounded border border-purple-500/30">Quiet</span>
+                                            </div>
+                                            <p class="text-xs text-slate-400">Via Outer Bypass. Higher speed limits and lower congestion indexes.</p>
+                                        </div>
+                                        <div class="flex justify-between text-xs font-semibold text-purple-400 mt-4">
+                                            <span>Est. Time: 28 mins</span>
+                                            <span>14.8 km</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Prediction insights side panel -->
+                        <div class="space-y-6">
+                            <div class="glass-panel p-5 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg">💡 Routine Intelligence</h3>
+                                <div class="space-y-4 text-xs leading-5">
+                                    <div class="p-3 bg-slate-950/40 border border-slate-800 rounded-xl">
+                                        <span class="font-bold text-white">COMMUTE INTEL:</span>
+                                        <p class="text-slate-400 mt-1">YouCommute daily averages 2.0 hours. Commuting routinely starts at 8:20 AM.</p>
+                                    </div>
+                                    <div class="p-3 bg-slate-950/40 border border-slate-800 rounded-xl">
+                                        <span class="font-bold text-white">DEVIATION NOTICE:</span>
+                                        <p class="text-slate-400 mt-1">Leaving 10 mins early reduces route travel delays by up to 15% on weekdays.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: ACHIEVEMENTS ==================== -->
+                <div id="section-achievements" class="tab-content hidden space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl space-y-6">
+                        <div>
+                            <h3 class="font-bold text-white text-xl">🏅 Achievements & Milestones</h3>
+                            <p class="text-xs text-slate-400">Gamified mobility score metrics. Keep tracking and exploring to unlock badges!</p>
+                        </div>
+                        
+                        <!-- Grid of badges -->
+                        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                            <!-- Badge 1 -->
+                            <div class="bg-slate-950/40 border border-slate-800/80 p-5 rounded-2xl flex flex-col items-center text-center relative overflow-hidden transition hover:border-cyan-400/40" id="badge-first-journey">
+                                <div class="h-16 w-16 bg-cyan-400/10 text-cyan-400 border border-cyan-400/30 rounded-full flex items-center justify-center text-3xl mb-4 font-black">
+                                    🚀
+                                </div>
+                                <h4 class="font-bold text-white text-sm">First Journey</h4>
+                                <p class="text-xs text-slate-500 mt-2">Completed first tracking segment database commit.</p>
+                                <span class="mt-4 text-[10px] font-black uppercase text-cyan-400 bg-cyan-400/10 border border-cyan-400/20 px-2.5 py-0.5 rounded-full" id="status-first-journey">Unlocked</span>
+                            </div>
+                            
+                            <!-- Badge 2 -->
+                            <div class="bg-slate-950/40 border border-slate-800/80 p-5 rounded-2xl flex flex-col items-center text-center relative overflow-hidden transition hover:border-emerald-400/40" id="badge-100km">
+                                <div class="h-16 w-16 bg-slate-800 text-slate-600 border border-slate-700/60 rounded-full flex items-center justify-center text-3xl mb-4 opacity-50">
+                                    🗺️
+                                </div>
+                                <h4 class="font-bold text-white text-sm">100 km Explorer</h4>
+                                <p class="text-xs text-slate-500 mt-2">Track over 100 kilometers total travel volume.</p>
+                                <span class="mt-4 text-[10px] font-black uppercase text-slate-500 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full" id="status-100km">Locked</span>
+                            </div>
+
+                            <!-- Badge 3 -->
+                            <div class="bg-slate-950/40 border border-slate-800/80 p-5 rounded-2xl flex flex-col items-center text-center relative overflow-hidden transition hover:border-purple-400/40" id="badge-explorer">
+                                <div class="h-16 w-16 bg-slate-800 text-slate-600 border border-slate-700/60 rounded-full flex items-center justify-center text-3xl mb-4 opacity-50">
+                                    🧭
+                                </div>
+                                <h4 class="font-bold text-white text-sm">Explorer</h4>
+                                <p class="text-xs text-slate-500 mt-2">Register at least 5 distinct Saved Places.</p>
+                                <span class="mt-4 text-[10px] font-black uppercase text-slate-500 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full" id="status-explorer">Locked</span>
+                            </div>
+
+                            <!-- Badge 4 -->
+                            <div class="bg-slate-950/40 border border-slate-800/80 p-5 rounded-2xl flex flex-col items-center text-center relative overflow-hidden transition hover:border-yellow-400/40" id="badge-streak">
+                                <div class="h-16 w-16 bg-slate-800 text-slate-600 border border-slate-700/60 rounded-full flex items-center justify-center text-3xl mb-4 opacity-50">
+                                    🔥
+                                </div>
+                                <h4 class="font-bold text-white text-sm">30-Day Streak</h4>
+                                <p class="text-xs text-slate-500 mt-2">Maintain active tracking logs on 30 different days.</p>
+                                <span class="mt-4 text-[10px] font-black uppercase text-slate-500 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full" id="status-streak">Locked</span>
+                            </div>
+                        </div>
+
+                        <!-- Progress shelf -->
+                        <div class="bg-slate-950/30 border border-slate-800 p-5 rounded-2xl space-y-4">
+                            <h4 class="font-bold text-white text-sm">Next Milestone Progress</h4>
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 font-semibold mb-1">
+                                        <span>Total Distance Milestone</span>
+                                        <span id="milestoneDistanceText">0 / 100 km</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden">
+                                        <div id="milestoneDistanceBar" class="bg-gradient-to-r from-cyan-400 to-emerald-400 h-full w-0"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 font-semibold mb-1">
+                                        <span>Unique Place Savings</span>
+                                        <span id="milestonePlacesText">0 / 5 places</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden">
+                                        <div id="milestonePlacesBar" class="bg-gradient-to-r from-purple-400 to-cyan-400 h-full w-0"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: TRAVEL DIARY ==================== -->
+                <div id="section-diary" class="tab-content hidden space-y-6">
+                    <div class="grid gap-6 lg:grid-cols-3">
+                        
+                        <!-- Travel diary logs feed -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <h3 class="font-bold text-white text-xl">📓 Commute Diary Logs</h3>
+                            <div class="space-y-4" id="diaryLogsContainer">
+                                <!-- Populated dynamically -->
+                                <p class="text-xs text-slate-500">Loading diary logs feed...</p>
+                            </div>
+                        </div>
+
+                        <!-- Add Diary Entry Card -->
+                        <div class="space-y-6">
+                            <div class="glass-panel p-6 rounded-3xl space-y-4">
+                                <h3 class="font-bold text-white text-lg border-b border-slate-800 pb-3">New Diary Entry</h3>
+                                <form id="diarySaveForm" class="space-y-4">
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Select Date</label>
+                                        <input type="date" name="date" required id="diaryFormDate" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                    </div>
+                                    
+                                    <!-- Star rating -->
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Journey Rate (1 to 5 Stars)</label>
+                                        <select name="rating" id="diaryFormRating" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-200 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                            <option value="5">⭐⭐⭐⭐⭐ Excellent (5)</option>
+                                            <option value="4">⭐⭐⭐⭐ Good (4)</option>
+                                            <option value="3">⭐⭐⭐ Moderate (3)</option>
+                                            <option value="2">⭐⭐ Poor (2)</option>
+                                            <option value="1">⭐ Bad (1)</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Diary commute notes</label>
+                                        <textarea name="notes" id="diaryFormNotes" rows="4" placeholder="Write details about traffic, speed limits, context..." class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400 resize-none"></textarea>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <label class="text-xs text-slate-400 font-bold">Photo URL Attachment (Optional)</label>
+                                        <input type="url" name="photo_url" id="diaryFormPhoto" placeholder="https://unsplash.com/..." class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                                    </div>
+
+                                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold rounded-xl transition hover:shadow-lg active:scale-95">
+                                        Save Diary Log
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: PROFILE ==================== -->
+                <div id="section-profile" class="tab-content hidden space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl max-w-3xl space-y-8">
+                        <div>
+                            <h3 class="font-bold text-white text-xl">👤 Profile Information</h3>
+                            <p class="text-xs text-slate-400">Manage your mobility identity, settings, and personal data records.</p>
+                        </div>
+                        
+                        <div class="flex flex-col sm:flex-row items-center gap-6 pb-6 border-b border-slate-800/80">
+                            <!-- Large profile pic options -->
+                            <img id="profilePreviewImage" src="{{ current_user.photo_url or 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80' }}" class="h-24 w-24 rounded-full border-2 border-cyan-400 object-cover" alt="User avatar preview">
+                            <div>
+                                <h4 class="font-bold text-white text-lg" id="profileNameDisplay">{{ current_user.name or 'Explorer Mover' }}</h4>
+                                <p class="text-xs text-slate-400">{{ current_user.email }}</p>
+                                <span class="inline-block mt-2 px-3 py-1 bg-slate-900 text-[10px] text-slate-500 font-semibold rounded-full border border-slate-800">
+                                    Joined JourneyIQ: {{ current_user.joined_at.strftime('%B %d, %Y') if current_user.joined_at else 'June 2026' }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Update Profile Info Form -->
+                        <form id="profileUpdateForm" class="grid gap-6 sm:grid-cols-2">
+                            <div class="space-y-1">
+                                <label class="text-xs text-slate-400 font-bold">Display Name</label>
+                                <input type="text" name="name" value="{{ current_user.name or '' }}" placeholder="Name details" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs text-slate-400 font-bold">Phone Number</label>
+                                <input type="tel" name="phone_number" value="{{ current_user.phone_number or '' }}" placeholder="Phone info" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs text-slate-400 font-bold">Email Address</label>
+                                <input type="email" name="email" value="{{ current_user.email }}" required class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs text-slate-400 font-bold">Profile Image URL</label>
+                                <input type="url" name="photo_url" id="profileFormPhotoUrl" value="{{ current_user.photo_url or '' }}" placeholder="URL address" class="w-full bg-slate-900 border border-slate-800 text-sm text-slate-100 rounded-xl px-4 py-3 outline-none focus:border-cyan-400" onchange="document.getElementById('profilePreviewImage').src = this.value || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="submit" class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold rounded-xl transition hover:shadow-lg active:scale-95 text-sm">
+                                    Update Profile Info
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Actions panel -->
+                        <div class="pt-6 border-t border-slate-800/80 space-y-4">
+                            <h4 class="font-bold text-white text-sm">Account Actions</h4>
+                            <div class="flex flex-wrap gap-3">
+                                <a href="/api/download_data" class="px-4 py-2.5 bg-slate-900 border border-slate-850 text-slate-200 text-xs font-bold rounded-xl hover:border-slate-700 transition">
+                                    📥 Download Personal Data (JSON)
+                                </a>
+                                <button onclick="deleteAccountTrigger()" class="px-4 py-2.5 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold rounded-xl hover:bg-red-500/20 transition">
+                                    ⚠️ Delete My Account
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: SETTINGS ==================== -->
+                <div id="section-settings" class="tab-content hidden space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl max-w-3xl space-y-8">
+                        <div>
+                            <h3 class="font-bold text-white text-xl">⚙️ Platform Settings</h3>
+                            <p class="text-xs text-slate-400">Fine-tune JourneyIQ's tracking algorithms and visual parameters.</p>
+                        </div>
+
+                        <!-- Form -->
+                        <form id="settingsUpdateForm" class="space-y-6">
+                            <!-- Theme Selection -->
+                            <div class="space-y-3">
+                                <h4 class="text-sm font-bold text-slate-300">Appearance Mode</h4>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <button type="button" onclick="setThemeMode('light')" id="themeBtn-light" class="theme-btn py-3 rounded-xl border border-slate-800 bg-slate-900/40 text-xs font-bold text-slate-400 hover:border-slate-700 transition">
+                                        🌞 Light Mode
+                                    </button>
+                                    <button type="button" onclick="setThemeMode('dark')" id="themeBtn-dark" class="theme-btn py-3 rounded-xl border border-cyan-400 bg-cyan-400/10 text-xs font-bold text-cyan-400 transition">
+                                        🌙 Dark Mode
+                                    </button>
+                                    <button type="button" onclick="setThemeMode('system')" id="themeBtn-system" class="theme-btn py-3 rounded-xl border border-slate-800 bg-slate-900/40 text-xs font-bold text-slate-400 hover:border-slate-700 transition">
+                                        🖥️ System Default
+                                    </button>
+                                    <input type="hidden" name="theme" id="settingsThemeValue" value="{{ current_user.theme or 'dark' }}">
+                                </div>
+                            </div>
+
+                            <!-- Accuracy Settings -->
+                            <div class="space-y-3">
+                                <h4 class="text-sm font-bold text-slate-300">Tracking Accuracy Level</h4>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <label class="cursor-pointer border border-slate-800 bg-slate-950/20 p-3 rounded-xl flex flex-col items-center text-center transition hover:border-slate-700" id="accuracy-saver-card">
+                                        <input type="radio" name="tracking_accuracy" value="saver" class="sr-only" onchange="updateAccuracySelection(this.value)">
+                                        <span class="text-xs font-bold text-white">Battery Saver</span>
+                                        <span class="text-[9px] text-slate-500 mt-1">Low frequency GPS refresh</span>
+                                    </label>
+                                    <label class="cursor-pointer border border-cyan-400 bg-cyan-400/10 p-3 rounded-xl flex flex-col items-center text-center transition" id="accuracy-balanced-card">
+                                        <input type="radio" name="tracking_accuracy" value="balanced" checked class="sr-only" onchange="updateAccuracySelection(this.value)">
+                                        <span class="text-xs font-bold text-cyan-400">Balanced Accuracy</span>
+                                        <span class="text-[9px] text-slate-500 mt-1">Typical commuter frequency</span>
+                                    </label>
+                                    <label class="cursor-pointer border border-slate-800 bg-slate-950/20 p-3 rounded-xl flex flex-col items-center text-center transition hover:border-slate-700" id="accuracy-high-card">
+                                        <input type="radio" name="tracking_accuracy" value="high" class="sr-only" onchange="updateAccuracySelection(this.value)">
+                                        <span class="text-xs font-bold text-white">High Accuracy</span>
+                                        <span class="text-[9px] text-slate-500 mt-1">Real-time coordinates locks</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Privacy Toggles -->
+                            <div class="space-y-4 pt-3 border-t border-slate-800/80">
+                                <h4 class="text-sm font-bold text-slate-300">Privacy & Security settings</h4>
+                                <div class="space-y-3">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" name="share_analytics" checked class="rounded bg-slate-900 border-slate-800 text-cyan-400 focus:ring-0">
+                                        <div class="text-xs">
+                                            <p class="font-bold text-white">Share Commute Analytics data</p>
+                                            <p class="text-[10px] text-slate-500 mt-0.5">Allow ML model to learn route trends to provide recommendations.</p>
+                                        </div>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" name="save_history" checked class="rounded bg-slate-900 border-slate-800 text-cyan-400 focus:ring-0">
+                                        <div class="text-xs">
+                                            <p class="font-bold text-white">Store Tracking history details</p>
+                                            <p class="text-[10px] text-slate-500 mt-0.5">Retain coordinate logs database points on server storage.</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Notification Toggles -->
+                            <div class="space-y-4 pt-3 border-t border-slate-800/80">
+                                <h4 class="text-sm font-bold text-slate-300">Platform Notifications</h4>
+                                <div class="space-y-3">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" id="notif-summary" checked class="rounded bg-slate-900 border-slate-800 text-cyan-400 focus:ring-0">
+                                        <span class="text-xs font-bold text-slate-300">Daily commute summary notifications</span>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" id="notif-alerts" checked class="rounded bg-slate-900 border-slate-800 text-cyan-400 focus:ring-0">
+                                        <span class="text-xs font-bold text-slate-300">Place arrival / Geofencing alert notifications</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="px-6 py-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold rounded-xl transition hover:shadow-lg active:scale-95 text-sm">
+                                Save Platform Settings
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- ==================== TAB: ABOUT ==================== -->
+                <div id="section-about" class="tab-content hidden space-y-6">
+                    <div class="glass-panel p-6 rounded-3xl max-w-3xl space-y-6">
+                        <div class="text-center py-6 border-b border-slate-800/80">
+                            <h2 class="text-4xl font-black text-white">JourneyIQ AI</h2>
+                            <p class="text-sm text-cyan-400 font-bold tracking-widest uppercase mt-2">Personal Mobility Intelligence Platform</p>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <h4 class="font-bold text-white text-lg">Our Mission</h4>
+                            <p class="text-xs text-slate-400 leading-6">
+                                JourneyIQ AI helps users understand their physical movement footprints. By leveraging client-side GPS sensors and database analysis, JourneyIQ parses coordinate points, clusters visited spots using DBSCAN, models next destinations, and extracts mobility pattern DNA profiles.
+                            </p>
+                        </div>
+
+                        <div class="space-y-3">
+                            <h4 class="font-bold text-white text-lg">Integrated Technology Stack</h4>
+                            <div class="grid gap-3 sm:grid-cols-2 text-xs">
+                                <div class="bg-slate-950/40 border border-slate-800/80 p-3.5 rounded-xl">
+                                    <strong class="text-cyan-400 font-bold block">Python Flask / SQLite</strong>
+                                    <span class="text-slate-500 mt-1 block">SQLAlchemy data schema structures.</span>
+                                </div>
+                                <div class="bg-slate-950/40 border border-slate-800/80 p-3.5 rounded-xl">
+                                    <strong class="text-emerald-400 font-bold block">Leaflet Map API / OpenStreetMap</strong>
+                                    <span class="text-slate-500 mt-1 block">Interactive geographical canvas layer.</span>
+                                </div>
+                                <div class="bg-slate-950/40 border border-slate-800/80 p-3.5 rounded-xl">
+                                    <strong class="text-purple-400 font-bold block">Chart.js</strong>
+                                    <span class="text-slate-500 mt-1 block">Analytics distribution visualizations.</span>
+                                </div>
+                                <div class="bg-slate-950/40 border border-slate-800/80 p-3.5 rounded-xl">
+                                    <strong class="text-yellow-400 font-bold block">Tailwind CSS</strong>
+                                    <span class="text-slate-500 mt-1 block">Responsive dashboard interface styles.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="pt-6 border-t border-slate-800/80 flex flex-wrap justify-between items-center text-[10px] text-slate-500 font-semibold gap-3">
+                            <span>Platform Version: 1.2.0-Alpha</span>
+                            <span>© 2026 JourneyIQ AI developers. All rights reserved.</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== FLOATING MOBILITY CHAT ASSISTANT ==================== -->
+    <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end" id="chatAssistantContainer">
+        <!-- Chat Dialog Modal Window -->
+        <div class="w-80 sm:w-96 h-[450px] bg-slate-950/95 border border-cyan-400/30 rounded-3xl shadow-2xl backdrop-blur-2xl flex flex-col justify-between hidden mb-4 transition" id="chatAssistantWindow">
+            <!-- Header -->
+            <div class="p-4 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-t-3xl flex items-center justify-between text-slate-950">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🤖</span>
+                    <div>
+                        <h4 class="font-black text-sm">Ask JourneyIQ AI</h4>
+                        <p class="text-[9px] font-bold opacity-80 uppercase tracking-widest">Mobility Intelligence Assistant</p>
+                    </div>
+                </div>
+                <button onclick="toggleChatAssistant()" class="text-slate-900 font-black text-lg hover:text-black">✕</button>
+            </div>
+            
+            <!-- Message logs feed -->
+            <div class="flex-1 p-4 overflow-y-auto space-y-3 text-xs" id="chatMsgLogs">
+                <div class="p-3 bg-slate-900 border border-slate-850 rounded-2xl max-w-[85%] self-start text-slate-300 leading-relaxed">
+                    Hello! I am your JourneyIQ Personal Mobility Assistant. Ask me things like:
+                    <ul class="list-disc pl-4 mt-2 space-y-1.5 font-bold text-cyan-400">
+                        <li><button class="text-left" onclick="sendChatPrompt('Where did I go yesterday?')">"Where did I go yesterday?"</button></li>
+                        <li><button class="text-left" onclick="sendChatPrompt('How much distance did I travel this week?')">"How much distance did I travel this week?"</button></li>
+                        <li><button class="text-left" onclick="sendChatPrompt('When do I usually leave for College?')">"When do I usually leave for College?"</button></li>
+                        <li><button class="text-left" onclick="sendChatPrompt('What is the best route tomorrow?')">"What is the best route tomorrow?"</button></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Chat Form Input -->
+            <form id="chatAssistantForm" class="p-3 border-t border-slate-850 flex gap-2" onsubmit="handleChatSubmit(event)">
+                <input type="text" id="chatInputText" placeholder="Ask about routes, distances..." class="flex-1 bg-slate-900 border border-slate-800 text-xs text-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-cyan-400">
+                <button type="submit" class="px-4 py-2.5 bg-cyan-400 text-slate-950 rounded-xl font-bold text-xs hover:bg-cyan-300 transition">Send</button>
+            </form>
+        </div>
+
+        <!-- Chat Toggle Button -->
+        <button onclick="toggleChatAssistant()" class="h-14 w-14 rounded-full bg-gradient-to-tr from-cyan-400 via-emerald-400 to-purple-400 text-slate-950 flex items-center justify-center shadow-lg border border-cyan-400/40 text-xl font-bold hover:scale-105 active:scale-95 transition" id="chatAssistantToggleBtn" aria-label="Toggle assistant chat window">
+            💬
+        </button>
+    </div>
+
+    <!-- UI Toasts alert container -->
+    <div id="toastNotificationContainer" class="fixed top-20 right-6 z-50 space-y-2 pointer-events-none"></div>
+
+    <!-- Inject template data into JS global context -->
+    <script>
+        const USER_EMAIL = "{{ email }}";
+        const TOTAL_DISTANCE = parseFloat("{{ analytics.total_distance or 0 }}");
+        const TRIP_COUNT = parseInt("{{ analytics.trip_count or 0 }}");
+        const PLACE_COUNT = parseInt("{{ analytics.place_count or 0 }}");
+        
+        // Pass data arrays cleanly in global space
+        let rawLocations = [];
+        let rawPlaces = [];
+        let rawTrips = [];
+        let rawDailyDistance = {};
+        let rawModeCounts = {};
+        let rawHourlyCounts = {};
+        
+        // Settings details
+        let trackingAccuracy = "{{ current_user.tracking_accuracy or 'balanced' }}";
+        let userTheme = "{{ current_user.theme or 'dark' }}";
+    </script>
+
+    <!-- Main Orchestrator Loader Module -->
+    <script type="module" src="/static/js/main.js"></script>
+    
+    <!-- Register PWA Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('Service Worker registered successfully with scope:', reg.scope))
+                    .catch(err => console.error('Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
+
