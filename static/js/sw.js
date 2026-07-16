@@ -9,7 +9,6 @@ const ASSETS_TO_CACHE = [
   "https://unpkg.com/leaflet/dist/leaflet.css",
   "https://unpkg.com/leaflet/dist/leaflet.js",
   "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap",
-  "/static/js/firebase-service.js",
   "/static/js/indexeddb-service.js",
   "/static/js/map.js",
   "/static/js/tracker.js",

@@ -1,5 +1,4 @@
 import "./services/ui.js";
-import "./firebase/app.js";
 import "./components/toasts.js";
 import "./utils/errors.js";
 import "./auth/auth-service.js";

@@ -140,17 +140,6 @@
 </head>
 <body class="bg-[#020617] text-slate-100 min-h-screen relative overflow-x-hidden dark:bg-[#020617] dark:text-slate-100 light:bg-slate-50 light:text-slate-900">
 
-    <!-- Fullscreen Loading Overlay Shield -->
-    <div id="auth-loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-xl transition-all duration-300">
-        <div class="relative flex items-center justify-center">
-            <!-- Outer spinning rings -->
-            <div class="h-20 w-20 animate-spin rounded-full border-4 border-slate-900 border-t-cyan-400"></div>
-            <div class="absolute h-12 w-12 animate-ping rounded-full bg-cyan-400/20"></div>
-        </div>
-        <h3 class="mt-6 text-lg font-black text-white tracking-wider">JourneyIQ <span class="text-cyan-400">AI</span></h3>
-        <p class="mt-2 text-[10px] font-black uppercase tracking-widest text-slate-500 animate-pulse">Initializing Geospatial DNA Context...</p>
-    </div>
-
     <!-- Ambient Glow Backgrounds -->
     <div class="ambient-glow bg-emerald-500 top-[-100px] left-[-100px]"></div>
     <div class="ambient-glow bg-cyan-500 top-[30%] right-[-100px]"></div>
@@ -1160,22 +1149,22 @@
 
     <!-- Inject template data into JS global context -->
     <script>
-        const USER_EMAIL = "{{ email }}";
-        const TOTAL_DISTANCE = parseFloat("{{ analytics.total_distance or 0 }}");
-        const TRIP_COUNT = parseInt("{{ analytics.trip_count or 0 }}");
-        const PLACE_COUNT = parseInt("{{ analytics.place_count or 0 }}");
+        window.USER_EMAIL = "{{ email }}";
+        window.TOTAL_DISTANCE = parseFloat("{{ analytics.total_distance or 0 }}");
+        window.TRIP_COUNT = parseInt("{{ analytics.trip_count or 0 }}");
+        window.PLACE_COUNT = parseInt("{{ analytics.place_count or 0 }}");
         
         // Pass data arrays cleanly in global space
-        let rawLocations = [];
-        let rawPlaces = [];
-        let rawTrips = [];
-        let rawDailyDistance = {};
-        let rawModeCounts = {};
-        let rawHourlyCounts = {};
+        window.rawLocations = [];
+        window.rawPlaces = [];
+        window.rawTrips = [];
+        window.rawDailyDistance = {};
+        window.rawModeCounts = {};
+        window.rawHourlyCounts = {};
         
         // Settings details
-        let trackingAccuracy = "{{ current_user.tracking_accuracy or 'balanced' }}";
-        let userTheme = "{{ current_user.theme or 'dark' }}";
+        window.trackingAccuracy = "{{ current_user.tracking_accuracy or 'balanced' }}";
+        window.userTheme = "{{ current_user.theme or 'dark' }}";
     </script>
 
     <!-- Main Orchestrator Loader Module -->

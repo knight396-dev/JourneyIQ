@@ -47,34 +47,4 @@ def logout():
     logout_user()
     return redirect(url_for('auth.login'))
 
-@auth_bp.route('/api/firebase_login', methods=['POST'])
-def firebase_login():
-    data = request.get_json() or {}
-    email = data.get('email')
-    name = data.get('name')
-    photo_url = data.get('photoURL')
-    
-    if not email:
-        return jsonify({"status": "error", "message": "Email is required"}), 400
-        
-    user = User.query.filter_by(email=email).first()
-    if not user:
-        import uuid
-        temp_pwd = generate_password_hash(str(uuid.uuid4()))
-        user = User(email=email, password=temp_pwd, name=name, photo_url=photo_url)
-        db.session.add(user)
-        db.session.commit()
-    else:
-        updated = False
-        if name and not user.name:
-            user.name = name
-            updated = True
-        if photo_url and not user.photo_url:
-            user.photo_url = photo_url
-            updated = True
-        if updated:
-            db.session.commit()
-            
-    login_user(user)
-    return jsonify({"status": "success", "message": "Session synchronized successfully"})
 

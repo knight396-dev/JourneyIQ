@@ -27,60 +27,6 @@ class ErrorHandler {
     toasts.show(`Error: ${message}`, "error");
   }
 
-  handleAuthError(err) {
-    console.error("Firebase Auth Exception:", err);
-    let friendlyMessage = "Authentication failed. Please check your connection.";
-    
-    if (err && err.code) {
-      switch (err.code) {
-        case "auth/invalid-email":
-          friendlyMessage = "The email address is invalid.";
-          break;
-        case "auth/user-disabled":
-          friendlyMessage = "This user account has been disabled.";
-          break;
-        case "auth/user-not-found":
-        case "auth/wrong-password":
-        case "auth/invalid-credential":
-          friendlyMessage = "Incorrect email address or password.";
-          break;
-        case "auth/email-already-in-use":
-          friendlyMessage = "An account with this email address already exists.";
-          break;
-        case "auth/weak-password":
-          friendlyMessage = "The password is too weak (min 6 characters).";
-          break;
-        case "auth/operation-not-allowed":
-          friendlyMessage = "Sign-in provider is disabled in the Firebase Console settings.";
-          break;
-        case "auth/unauthorized-domain":
-          friendlyMessage = "Authorized Domains error: Please access via http://localhost:5000/ instead of 127.0.0.1.";
-          break;
-      }
-    }
-    toasts.show(friendlyMessage, "error");
-    return friendlyMessage;
-  }
-
-  handleFirestoreError(err) {
-    console.error("Firestore Database Exception:", err);
-    let friendlyMessage = "Database operations failed.";
-    
-    if (err && err.code) {
-      switch (err.code) {
-        case "permission-denied":
-          friendlyMessage = "Access Denied: Insufficient Firestore security permissions.";
-          break;
-        case "unavailable":
-          friendlyMessage = "Database service is offline or unavailable right now.";
-          break;
-        case "not-found":
-          friendlyMessage = "Requested data document not found.";
-          break;
-      }
-    }
-    toasts.show(friendlyMessage, "error");
-  }
 
   handleNetworkError(err) {
     console.error("Network Fetch Exception:", err);

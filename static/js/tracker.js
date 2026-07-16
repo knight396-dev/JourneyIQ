@@ -232,22 +232,6 @@ async function saveCoordinateToServer(lat, lng, speed, accuracy, inferredMode) {
             
             // Trigger throttled UI map redraw
             triggerUIUpdate(lat, lng, result.mode);
-
-            // Sync to Firebase Firestore location_logs collection
-            if (window.firebaseService) {
-                const { db, collection, addDoc, auth } = window.firebaseService;
-                if (auth.currentUser) {
-                    addDoc(collection(db, "location_logs"), {
-                        uid: auth.currentUser.uid,
-                        latitude: lat,
-                        longitude: lng,
-                        speed: speed,
-                        heading: 0.0,
-                        timestamp: result.timestamp || new Date().toISOString(),
-                        battery: parseInt(document.getElementById('dashBattery') ? document.getElementById('dashBattery').innerText : '100') || 100
-                    }).catch(e => console.error("Firestore location log sync error:", e));
-                }
-            }
         }
     } catch (error) {
         console.error("Failed to commit location coordinate on database:", error);
@@ -408,21 +392,7 @@ if (placesForm) {
             showToastNotification(`Saved place: "${payload.name}" successfully!`, 'success');
             placesForm.reset();
             
-            // Sync to Firebase Firestore places collection
-            if (window.firebaseService) {
-                const { db, collection, addDoc, auth } = window.firebaseService;
-                if (auth.currentUser) {
-                    addDoc(collection(db, "places"), {
-                        uid: auth.currentUser.uid,
-                        name: payload.name,
-                        lat: payload.latitude,
-                        lng: payload.longitude,
-                        visits: 0,
-                        timeSpent: 0,
-                        category: payload.icon_type || 'pin'
-                    }).catch(e => console.error("Firestore places sync error:", e));
-                }
-            }
+
 
             // Reload layout data
             fetchInitialData();
@@ -454,21 +424,7 @@ async function saveClusteredPlace(lat, lng, defaultName) {
         if (result.status === 'success') {
             showToastNotification("Registered discovered cluster spot!", "success");
             
-            // Sync to Firebase Firestore places collection
-            if (window.firebaseService) {
-                const { db, collection, addDoc, auth } = window.firebaseService;
-                if (auth.currentUser) {
-                    addDoc(collection(db, "places"), {
-                        uid: auth.currentUser.uid,
-                        name: name,
-                        lat: parseFloat(lat),
-                        lng: parseFloat(lng),
-                        visits: 1,
-                        timeSpent: 30,
-                        category: 'pin'
-                    }).catch(e => console.error("Firestore cluster places sync error:", e));
-                }
-            }
+
 
             fetchInitialData();
         } else {

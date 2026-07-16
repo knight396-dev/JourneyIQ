@@ -36,10 +36,17 @@ function initMaps() {
         const defaultCenter = [21.1458, 79.0882];
         const defaultZoom = 13;
 
+        // Initialize maps with default or latest coordinates first
+        let initialCenter = defaultCenter;
+        if (typeof rawLocations !== 'undefined' && rawLocations.length > 0) {
+            const latest = rawLocations[rawLocations.length - 1];
+            initialCenter = [latest.lat, latest.lng];
+        }
+
         // Initialize Dashboard Tab Map
         const mapElement = document.getElementById('map');
         if (mapElement) {
-            mainMap = L.map('map').setView(defaultCenter, defaultZoom);
+            mainMap = L.map('map').setView(initialCenter, defaultZoom);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '© OpenStreetMap'
@@ -50,12 +57,48 @@ function initMaps() {
         // Initialize Tracking Tab Map
         const trackingMapElement = document.getElementById('tracking-map');
         if (trackingMapElement) {
-            trackingMap = L.map('tracking-map').setView(defaultCenter, defaultZoom);
+            trackingMap = L.map('tracking-map').setView(initialCenter, defaultZoom);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '© OpenStreetMap'
             }).addTo(trackingMap);
             trackingHeatLayer.addTo(trackingMap);
+        }
+
+        // Auto center map on current GPS location on load
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const currentCoords = [position.coords.latitude, position.coords.longitude];
+                    console.log("Auto-centering maps on live GPS position:", currentCoords);
+                    if (typeof rawLocations === 'undefined' || rawLocations.length === 0) {
+                        if (mainMap) {
+                            mainMap.setView(currentCoords, 14);
+                            if (mainMarker) {
+                                mainMarker.setLatLng(currentCoords);
+                            } else {
+                                mainMarker = L.marker(currentCoords).addTo(mainMap).bindPopup("Your Current Location").openPopup();
+                            }
+                        }
+                        if (trackingMap) {
+                            trackingMap.setView(currentCoords, 14);
+                            if (trackingMarker) {
+                                trackingMarker.setLatLng(currentCoords);
+                            } else {
+                                trackingMarker = L.marker(currentCoords).addTo(trackingMap).bindPopup("Your Current Location");
+                            }
+                        }
+                        const dashLoc = document.getElementById('dashLoc');
+                        if (dashLoc) {
+                            dashLoc.innerText = `${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)}`;
+                        }
+                    }
+                },
+                (err) => {
+                    console.warn("Could not get initial GPS location for auto-centering:", err);
+                },
+                { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+            );
         }
     } catch (err) {
         console.error("Error initializing Leaflet maps:", err);
@@ -116,30 +159,6 @@ async function fetchInitialData() {
         // 9. Load Timeline History
         timelineFilterDate('today');
 
-        // 10. Sync predictions and user data to Firebase Firestore
-        if (window.firebaseService) {
-            const { db, doc, setDoc, auth } = window.firebaseService;
-            if (auth.currentUser) {
-                // Sync prediction doc
-                setDoc(doc(db, "predictions", auth.currentUser.uid), {
-                    uid: auth.currentUser.uid,
-                    predictedDestination: data.prediction.label,
-                    confidence: data.prediction.confidence,
-                    recommendedRoute: "Expressway (Fastest)",
-                    createdAt: new Date().toISOString()
-                }).catch(e => console.error("Firestore predictions sync error:", e));
-
-                // Sync user profile document
-                setDoc(doc(db, "users", auth.currentUser.uid), {
-                    uid: auth.currentUser.uid,
-                    name: document.getElementById('sidebarName') ? document.getElementById('sidebarName').innerText : USER_EMAIL.split('@')[0],
-                    email: USER_EMAIL,
-                    photoURL: document.getElementById('sidebarAvatar') ? document.getElementById('sidebarAvatar').src : '',
-                    theme: userTheme,
-                    joinedAt: new Date().toISOString()
-                }, { merge: true }).catch(e => console.error("Firestore user doc sync error:", e));
-            }
-        }
 
     } catch (err) {
         console.error("Error fetching initial dashboard data:", err);

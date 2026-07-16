@@ -48,6 +48,10 @@ with app.app_context():
         print("Schema mismatch detected in 'user' table. Recreating SQLite database...")
         db.drop_all()
     db.create_all()
+    
+    # Auto-seed database if empty (great for deployment)
+    from services.seed_service import seed_database
+    seed_database()
 
 if __name__ == '__main__':
     app.run(

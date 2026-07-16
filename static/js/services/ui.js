@@ -1,6 +1,5 @@
 // static/js/services/ui.js
 // JourneyIQ AI UI and CRUD Orchestrator ES Module
-import { db, doc, setDoc, auth } from "../firebase/app.js";
 import { toasts } from "../components/toasts.js";
 import { mainMap, trackingMap, drawPathsAndHeatmaps, setupReplaySlider, calculateDistance } from "../maps/map-renderer.js";
 import { drawAnalyticsCharts } from "../analytics/charts.js";
@@ -127,27 +126,7 @@ export async function fetchInitialData() {
         // 9. Load Timeline History
         timelineFilterDate('today');
 
-        // 10. Sync predictions and user data to Firebase Firestore
-        if (auth.currentUser) {
-            // Sync prediction doc
-            setDoc(doc(db, "predictions", auth.currentUser.uid), {
-                uid: auth.currentUser.uid,
-                predictedDestination: data.prediction.label,
-                confidence: data.prediction.confidence,
-                recommendedRoute: "Expressway (Fastest)",
-                createdAt: new Date().toISOString()
-            }).catch(e => console.error("Firestore predictions sync error:", e));
 
-            // Sync user profile document
-            setDoc(doc(db, "users", auth.currentUser.uid), {
-                uid: auth.currentUser.uid,
-                name: document.getElementById('sidebarName') ? document.getElementById('sidebarName').innerText : window.USER_EMAIL.split('@')[0],
-                email: window.USER_EMAIL,
-                photoURL: document.getElementById('sidebarAvatar') ? document.getElementById('sidebarAvatar').src : '',
-                theme: window.userTheme,
-                joinedAt: new Date().toISOString()
-            }, { merge: true }).catch(e => console.error("Firestore user doc sync error:", e));
-        }
 
     } catch (err) {
         console.error("Error fetching initial dashboard data:", err);
@@ -320,20 +299,7 @@ export async function saveClusteredPlace(lat, lng, defaultName) {
         if (result.status === 'success') {
             toasts.show("Registered discovered cluster spot!", "success");
             
-            // Sync to Firebase Firestore places collection
-            if (auth.currentUser) {
-                const addDoc = (await import("../firebase/app.js")).addDoc;
-                const collection = (await import("../firebase/app.js")).collection;
-                addDoc(collection(db, "places"), {
-                    uid: auth.currentUser.uid,
-                    name: name,
-                    lat: parseFloat(lat),
-                    lng: parseFloat(lng),
-                    visits: 1,
-                    timeSpent: 30,
-                    category: 'pin'
-                }).catch(e => console.error("Firestore cluster places sync error:", e));
-            }
+
 
             fetchInitialData();
         } else {
@@ -678,20 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 toasts.show(`Saved place: "${payload.name}" successfully!`, 'success');
                 placesForm.reset();
                 
-                // Sync to Firebase Firestore places collection
-                if (auth.currentUser) {
-                    const addDoc = (await import("../firebase/app.js")).addDoc;
-                    const collection = (await import("../firebase/app.js")).collection;
-                    addDoc(collection(db, "places"), {
-                        uid: auth.currentUser.uid,
-                        name: payload.name,
-                        lat: payload.latitude,
-                        lng: payload.longitude,
-                        visits: 0,
-                        timeSpent: 0,
-                        category: payload.icon_type || 'pin'
-                    }).catch(e => console.error("Firestore places sync error:", e));
-                }
+
 
                 // Reload layout data
                 fetchInitialData();

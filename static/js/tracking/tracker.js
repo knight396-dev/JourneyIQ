@@ -69,9 +69,16 @@ function onGPSSuccess(position) {
     const speedKmh = speed * 3.6;
     const accuracy = position.coords.accuracy || 0;
 
-    // 1. GPS Accuracy Threshold: Filter poor locks (> 80 meters)
-    if (accuracy > 80) {
-        console.warn(`GPS lock discarded due to poor accuracy (${accuracy.toFixed(1)}m > 80m)`);
+    // 1. GPS Accuracy Threshold: Filter poor locks based on trackingAccuracy setting
+    let accuracyThreshold = 250; // Default balanced
+    if (window.trackingAccuracy === 'high') {
+        accuracyThreshold = 80;
+    } else if (window.trackingAccuracy === 'saver') {
+        accuracyThreshold = 1000;
+    }
+
+    if (accuracy > accuracyThreshold) {
+        console.warn(`GPS lock discarded due to accuracy threshold (${accuracy.toFixed(1)}m > ${accuracyThreshold}m)`);
         return;
     }
 
@@ -167,21 +174,6 @@ async function saveCoordinateToServer(lat, lng, speed, accuracy) {
                 if (dashActivity) dashActivity.innerText = result.mode;
             }
 
-            // Sync to Firebase Firestore location_logs collection
-            if (window.firebaseService) {
-                const { db, collection, addDoc, auth } = window.firebaseService;
-                if (auth.currentUser) {
-                    addDoc(collection(db, "location_logs"), {
-                        uid: auth.currentUser.uid,
-                        latitude: lat,
-                        longitude: lng,
-                        speed: speed,
-                        heading: 0.0,
-                        timestamp: result.timestamp || new Date().toISOString(),
-                        battery: parseInt(document.getElementById('dashBattery')?.innerText) || 100
-                    }).catch(e => console.error("Firestore sync error:", e));
-                }
-            }
         }
     } catch (err) {
         console.error("Save coordinate error:", err);
